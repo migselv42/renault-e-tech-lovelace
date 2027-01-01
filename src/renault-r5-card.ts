@@ -136,6 +136,9 @@ export class RenaultR5Card extends LitElement {
     if (config.color !== undefined && !(config.color in CAR_IMAGES)) {
       throw new Error(`Unknown color "${config.color}"`)
     }
+     if (config.custom_image !== undefined && typeof config.custom_image !== 'string') {
+      throw new Error('custom_image must be a string')
+    }
     assertItems('show_info', config.show_info, INFO_ITEMS)
     assertItems('show_buttons', config.show_buttons, BUTTON_ITEMS)
     assertItems('show_charge', config.show_charge, CHARGE_ITEMS)
@@ -562,7 +565,11 @@ export class RenaultR5Card extends LitElement {
 
         <div class="content">
           <div class="main">
-            <img class="car" src=${CAR_IMAGES[config.color ?? DEFAULT_COLOR]} alt=${name} />
+            <img
+              class="car"
+              src=${config.custom_image?.trim() || CAR_IMAGES[config.color ?? DEFAULT_COLOR]}
+              alt=${name}
+            />
             ${compact ? this._renderButtons() : nothing}
 
             ${this._shows('battery') && batteryId
