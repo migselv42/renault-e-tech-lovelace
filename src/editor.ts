@@ -1,4 +1,4 @@
-import { LitElement, html, nothing } from 'lit'
+import { LitElement, css, html, nothing } from 'lit'
 import { CAR_COLORS, DEFAULT_COLOR } from './colors'
 import { EDITOR_TYPE } from './const'
 import { language, localize } from './localize'
@@ -53,6 +53,9 @@ export function buildSchema(hass?: HomeAssistant) {
       name: 'color',
       selector: { select: { mode: 'dropdown', options: options('color', CAR_COLORS) } },
     },
+    { 
+      name: 'custom_image', selector: { text: {} } 
+    },
     {
       name: 'show_info',
       selector: { select: { multiple: true, options: options('info', INFO_ITEMS) } },
@@ -98,11 +101,13 @@ export class RenaultR5CardEditor extends LitElement {
   static properties = {
     hass: { attribute: false },
     _config: { state: true },
+    _uploading: { state: true },
   }
 
   declare hass?: HomeAssistant
   declare _config?: RenaultR5CardConfig
-
+  declare _uploading?: boolean
+  
   // Rebuilt only when the language changes: ha-form re-renders (and collapses
   // the entities section) whenever it gets a new schema object.
   private _schema?: { language: string; schema: ReturnType<typeof buildSchema> }
@@ -130,6 +135,62 @@ export class RenaultR5CardEditor extends LitElement {
     )
   }
 
+  private _emit(config: RenaultR5CardConfig): void {
+    this.dispatchEvent(
+      new CustomEvent('config-changed', {
+        detail: { config },
+        bubbles: true,
+        composed: true,
+      })
+    )
+  }
+
+  private async _onFile(ev: Event): Promise<void> {
+    const input = ev.target as HTMLInputElement
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file || !this._config) return
+    this._uploading = true
+    try {
+      const url = await this._uploadToHa(file).catch(() => this._toDataUrl(file))
+      this._emit({ ...this._config, custom_image: url })
+    } finally {
+      this._uploading = false
+    }
+  }
+
+  private async _uploadToHa(file: File): Promise<string> {
+    if (!this.hass?.fetchWithAuth) throw new Error('No fetchWithAuth')
+    const body = new FormData()
+    body.append('file', file)
+    const res = await this.hass.fetchWithAuth('/api/image/upload', { method: 'POST', body })
+    if (!res.ok) throw new Error(`${res.status}`)
+    const data = (await res.json()) as { id?: string }
+    if (!data.id) throw new Error('Missing id')
+    return `/api/image/serve/${data.id}/original`
+  }
+
+  private _toDataUrl(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => {
+        const img = new Image()
+        img.onload = () => {
+          const scale = Math.min(1, 800 / img.width)
+          const canvas = document.createElement('canvas')
+          canvas.width = img.width * scale
+          canvas.height = img.height * scale
+          canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height)
+          resolve(canvas.toDataURL('image/webp', 0.85))
+        }
+        img.onerror = reject
+        img.src = reader.result as string
+      }
+      reader.onerror = reject
+      reader.readAsDataURL(file)
+    })
+  }
+  
   protected render() {
     if (!this.hass || !this._config) return nothing
     // Unset options show their effective default in the form.
@@ -152,8 +213,42 @@ export class RenaultR5CardEditor extends LitElement {
           localize(this.hass, `editor.${field.name}` as StringKey) ?? field.name}
         @value-changed=${this._valueChanged}
       ></ha-form>
+      <div class="upload-bar">
+        <label class="upload-btn">
+          ${localize(this.hass, this._uploading ? 'editor.uploading_image' : 'editor.upload_image')}
+          <input type="file" accept="image/*" hidden ?disabled=${this._uploading} @change=${this._onFile} />
+        </label>
+        ${this._config.custom_image
+          ? html`<button
+              type="button"
+              class="clear-btn"
+              @click=${() => this._emit({ ...this._config!, custom_image: undefined })}
+            >
+              ${localize(this.hass, 'editor.clear_image')}
+            </button>`
+          : nothing}
+      </div>
     `
   }
+
+  static styles = css`
+    .upload-bar {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .upload-btn,
+    .clear-btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--divider-color);
+      background: var(--secondary-background-color);
+      color: var(--primary-text-color);
+      font: inherit;
+      font-size: 0.875rem;
+      cursor: pointer;
+    }
+  `
 }
 
 if (!customElements.get(EDITOR_TYPE)) {
