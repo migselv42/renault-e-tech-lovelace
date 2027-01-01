@@ -1,13 +1,15 @@
 
 
-# <img src="docs/icon.png" alt="Renault R5 Card" width="70"> Renault R5 Card
+# <img src="docs/icon.png" alt="Renault R5 Card" width="70"> Renault E-Tech Card
 
 [![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
 
-A Home Assistant Lovelace card for the electric Renault 5: a picture of the car
-in your body colour, battery level, range, charge state, climate, mileage and
+A Home Assistant Lovelace card for Renault E-Tech: Add a custom picture of you car, 
+display battery level, range, charge state, climate, mileage and utilize
 quick actions (start charge, air conditioning, flash lights, horn). Tap a value
 to open its entity; each button shows whether its press went through.
+
+<b>Note:</b> This is a fork of the Lovelace Renault 5 card from Pouzor: https://github.com/Pouzor/renault-r5-lovelace
 
 <p align="center">
   <img src="docs/card.png" alt="The card showing a midnight blue Renault 5" width="360">
