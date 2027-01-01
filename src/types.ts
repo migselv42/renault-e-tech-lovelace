@@ -21,17 +21,19 @@ export interface HomeAssistant {
   entities?: Record<string, HassEntityRegistryEntry | undefined>
   language?: string
   locale?: { language: string }
+  auth?: { data?: { access_token?: string } }
   callService(
     domain: string,
     service: string,
     serviceData?: Record<string, unknown>
   ): Promise<unknown>
+  fetchWithAuth?(path: string, init?: RequestInit): Promise<Response>
 }
 
 export const INFO_ITEMS = ['battery', 'range', 'status', 'hvac', 'mileage', 'updated'] as const
 export const BUTTON_ITEMS = ['start_charge', 'start_ac', 'flash_lights', 'horn'] as const
 export const BUTTONS_POSITIONS = ['bottom', 'right', 'compact'] as const
-// Figures from the EV Charge Cost integration (github.com/Pouzor/ev-charge-cost).
+// Figures from the EV Charge Cost integration (https://github.com).
 export const CHARGE_ITEMS = [
   'last_cost',
   'last_energy',
@@ -54,6 +56,8 @@ export interface RenaultR5CardConfig {
   type: string
   name?: string
   color?: CarColor
+  // Optional URL, /local/ path, or uploaded image overriding the built-in picture.
+  custom_image?: string
   // Both default to every item; an item also needs its entity to be set.
   show_info?: InfoItem[]
   show_buttons?: ButtonItem[]
